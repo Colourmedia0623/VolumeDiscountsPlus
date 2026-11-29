@@ -128,8 +128,10 @@ export interface WidgetSettings {
   cardPriceText: string;
   cardSaveText: string;
   cardVatText: string;
-  /** % added for the inc-VAT line on full-price cards. 0 hides it. */
+  /** VAT %, for the full-price line on cards and the product price. 0 hides that line. */
   vatRate: number;
+  /** Change the theme's product price to the picked tier's price each. */
+  updateProductPrice: boolean;
   /** Store-wide display formats (Settings page). Not changed per offer. */
   dateFormat: DateFormat;
   currencyFormat: CurrencyFormat;
@@ -163,6 +165,7 @@ export const DEFAULT_WIDGET_SETTINGS: WidgetSettings = {
   cardSaveText: "Save {percent}%",
   cardVatText: "{price} Inc VAT",
   vatRate: 20,
+  updateProductPrice: false,
   dateFormat: "d MMM yyyy",
   currencyFormat: "store",
 };
@@ -603,12 +606,15 @@ export function cardTexts(
 ) {
   const each = discountedUnitPrice(unit, t);
   const pct = savePercent(unit, t);
+  const vat = Number(s.vatRate) || 0;
+  // The preview assumes prices are entered without VAT.
   const fill = (template: string, price: number) =>
     template
       .replace(/\{qty\}/g, String(qty))
       .replace(/\{price\}/g, money(price))
+      .replace(/\{inc_vat\}/g, money(Math.round(price * (100 + vat)) / 100))
+      .replace(/\{ex_vat\}/g, money(price))
       .replace(/\{percent\}/g, String(pct));
-  const vat = Number(s.vatRate) || 0;
   return {
     title: fill(s.cardTitleText ?? "Add {qty}", each),
     price: fill(s.cardPriceText ?? "{price}/unit", each),

@@ -205,7 +205,8 @@ export function StyleEditor({
           <s-stack gap="small-200">
             <s-text color="subdued">
               Use {"{qty}"} for the quantity, {"{price}"} for the price each and {"{percent}"} for the saving.
-              A tier&apos;s own title replaces the card title.
+              Card prices are shown without VAT, and the full-price line&apos;s {"{price}"} includes VAT,
+              whether or not your Shopify prices include tax. A tier&apos;s own title replaces the card title.
             </s-text>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
               <s-text-field
@@ -241,6 +242,12 @@ export function StyleEditor({
             </div>
           </s-stack>
         )}
+        <s-switch
+          label="Show the picked tier's price in the product price at the top of the page"
+          details="Swaps the theme's price (with and without VAT) for the tier's price each. Works with most themes."
+          checked={!!s.updateProductPrice}
+          onChange={(e) => onChange({ updateProductPrice: e.currentTarget.checked })}
+        />
       </Group>
 
       <Group title="Shape">
