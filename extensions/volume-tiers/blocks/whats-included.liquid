@@ -9,11 +9,22 @@
                       box, card; anything else gets a tick)
     short_description - small text under the name
     hide_title      - hide the name
+  Products without their own list use the list on the first of their
+  collections that has one (collection metafield custom.whats_included).
   Older multi-line text values ("Name: qty" per line) still work.
   Nothing shows when the field is empty.
 {%- endcomment -%}
 {%- assign wi_product = block.settings.product | default: product -%}
 {%- assign wi_field = wi_product.metafields.custom.whats_included -%}
+{%- if wi_field.value == blank -%}
+  {%- comment -%} No list on the product: use the first of its collections that has one. {%- endcomment -%}
+  {%- for wi_collection in wi_product.collections -%}
+    {%- if wi_collection.metafields.custom.whats_included.value != blank -%}
+      {%- assign wi_field = wi_collection.metafields.custom.whats_included -%}
+      {%- break -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endif -%}
 {%- assign wi_items = nil -%}
 {%- assign wi_text = '' -%}
 {%- if wi_field.type contains 'metaobject_reference' -%}
@@ -100,7 +111,7 @@
     },
     {
       "type": "paragraph",
-      "content": "Pick each product's items in its \"Whats Included\" field in Shopify admin. Write the quantity in the item's title, e.g. Tissue: 2"
+      "content": "Pick each product's items in its \"Whats Included\" field in Shopify admin. Write the quantity in the item's title, e.g. Tissue: 2. Products with no list use their collection's \"Whats Included\" field."
     },
     {
       "type": "text",
