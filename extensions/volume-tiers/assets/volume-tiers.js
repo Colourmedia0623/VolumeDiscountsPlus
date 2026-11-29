@@ -116,9 +116,16 @@
     return rounded > 0 && rounded <= cents ? rounded : cents;
   }
 
+  // Stores on Shopify's built-in discounts: Shopify works out a % discount per
+  // item and rounds it down (20% of £1.99 is 39p off, so £1.60).
+  var builtinRounding = false;
+
   /** Unit price in cents after the tier (same maths as the Function). */
   function tierUnitPrice(unit, tier) {
     if (!tier || tier.type === "none") return unit;
+    if (builtinRounding && tier.type === "percentage") {
+      return Math.max(0, unit - Math.floor((unit * Math.min(tier.value, 100)) / 100 + 1e-9));
+    }
     var amount = tier.value * 100 * currencyRate();
     var price = unit;
     if (tier.type === "percentage") price = unit * (1 - Math.min(tier.value, 100) / 100);
@@ -129,7 +136,7 @@
 
   /** Total in cents for `qty` items. Unrounded % tiers apply to the line total, like checkout. */
   function tierTotal(unit, tier, qty) {
-    if (tier && tier.type === "percentage" && !tier.rounding) {
+    if (tier && tier.type === "percentage" && !tier.rounding && !builtinRounding) {
       return Math.round(unit * qty * (1 - Math.min(tier.value, 100) / 100));
     }
     return tierUnitPrice(unit, tier) * qty;
@@ -256,6 +263,7 @@
 
     var offer = findOffer(data.offers, product);
     if (!offer) return;
+    builtinRounding = data.builtin === true;
 
     var display = offer.display || {};
     var style = offer.style || data.settings || {};
@@ -530,9 +538,11 @@
     // differ, so find short text in this product's section showing the
     // full price (with or without VAT) and swap in the tier's price.
     var themeSection = root.closest("[id^='shopify-section-']");
+    // On in the store's Settings or in this offer's own style.
+    var swapPrice = !!(style.updateProductPrice || shopSettings.updateProductPrice);
     var swapped = []; // { node, original, written }
     function themePriceSwap() {
-      if (!style.updateProductPrice || !themeSection) return;
+      if (!swapPrice || !themeSection) return;
       swapped = swapped.filter(function (s) {
         if (s.node.nodeValue !== s.written) return false; // The theme redrew it.
         s.node.nodeValue = s.original;
@@ -580,7 +590,7 @@
       }
     }
     function scheduleThemePriceSwap() {
-      if (!style.updateProductPrice) return;
+      if (!swapPrice) return;
       themePriceSwap();
       // Some themes redraw their price after a quantity or variant change.
       setTimeout(themePriceSwap, 150);
