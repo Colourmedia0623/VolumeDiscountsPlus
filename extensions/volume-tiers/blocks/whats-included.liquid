@@ -31,6 +31,7 @@
       --vdp-inc-bg: {{ block.settings.background_color }};
       margin-top: {{ block.settings.margin_top }}px;
       margin-bottom: {{ block.settings.margin_bottom }}px;
+      --vdp-inc-size: {{ block.settings.text_size | default: 12 }}px;
     "
   >
     {%- if block.settings.heading != blank -%}
@@ -77,7 +78,8 @@
       border-radius: 8px;
     }
     .vdp-included__icon { color: var(--vdp-inc-icon, currentColor); line-height: 0; }
-    .vdp-included__name { font-size: 0.9em; }
+    .vdp-included__item { font-size: var(--vdp-inc-size, 12px); line-height: 1.2; }
+    .vdp-included__name { font-size: 1em; font-weight: 600; letter-spacing: 0.06em; }
     .vdp-included__qty { font-weight: 700; }
     .vdp-included__desc { font-size: 0.8em; opacity: 0.8; }
     .vdp-included__img { width: 32px; height: 32px; object-fit: contain; }
@@ -111,6 +113,16 @@
       "id": "qty_prefix",
       "label": "Text before the quantity",
       "default": "x"
+    },
+    {
+      "type": "range",
+      "id": "text_size",
+      "label": "Item text size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 12
     },
     {
       "type": "color",
