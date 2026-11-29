@@ -261,6 +261,16 @@
     var style = offer.style || data.settings || {};
     applyStyle(root, style);
     var cards = layoutName(style) === "cards";
+    var vatRate = style.vatRate == null ? 20 : Number(style.vatRate) || 0;
+    // Shopify prices include VAT on stores set up that way (Settings > Taxes).
+    var taxesIncluded = root.getAttribute("data-taxes-included") === "true";
+    /** Price each with and without VAT, in cents. */
+    function vatPrices(cents) {
+      var factor = (100 + vatRate) / 100;
+      return taxesIncluded
+        ? { inc: cents, ex: Math.round(cents / factor) }
+        : { inc: Math.round(cents * factor), ex: cents };
+    }
     var shopSettings = data.settings || {};
     var activeCurrency =
       (window.Shopify && window.Shopify.currency && window.Shopify.currency.active) || root.getAttribute("data-currency");
@@ -471,24 +481,27 @@
       var unit = variantPrice();
       var showEach = display.priceDisplay === "each";
       if (cards) {
-        var vat = style.vatRate == null ? 20 : Number(style.vatRate) || 0;
         rows.forEach(function (row, i) {
           var b = buttons[i];
           var eachPrice = tierUnitPrice(unit, row.tier);
           var pct = savePercent(unit, row.tier);
           var fill = function (template, cents) {
+            var v = vatPrices(eachPrice);
             return String(template)
               .replace(/\{qty\}/g, String(row.qty))
               .replace(/\{price\}/g, formatMoney(cents, displayFormat))
+              .replace(/\{inc_vat\}/g, formatMoney(v.inc, displayFormat))
+              .replace(/\{ex_vat\}/g, formatMoney(v.ex, displayFormat))
               .replace(/\{percent\}/g, String(pct));
           };
           b.title.textContent = row.customTitle || fill(style.cardTitleText || "Add {qty}", eachPrice);
-          b.unit.textContent = fill(style.cardPriceText || "{price}/unit", eachPrice);
+          // Cards show prices ex VAT; the full-price line shows the price with VAT.
+          b.unit.textContent = fill(style.cardPriceText || "{price}/unit", vatPrices(eachPrice).ex);
           b.note.textContent =
             pct > 0
               ? fill(style.cardSaveText || "Save {percent}%", eachPrice)
-              : vat > 0
-                ? fill(style.cardVatText || "{price} Inc VAT", Math.round((eachPrice * (100 + vat)) / 100))
+              : vatRate > 0
+                ? fill(style.cardVatText || "{price} Inc VAT", vatPrices(eachPrice).inc)
                 : "";
           b.note.hidden = !b.note.textContent;
         });
@@ -512,6 +525,68 @@
       renderTotal();
     }
 
+    // Optionally show the picked tier's price each in the theme's own price
+    // (e.g. "£1.99 inc. VAT / £1.66 ex. VAT" at the top of the page). Themes
+    // differ, so find short text in this product's section showing the
+    // full price (with or without VAT) and swap in the tier's price.
+    var themeSection = root.closest("[id^='shopify-section-']");
+    var swapped = []; // { node, original, written }
+    function themePriceSwap() {
+      if (!style.updateProductPrice || !themeSection) return;
+      swapped = swapped.filter(function (s) {
+        if (s.node.nodeValue !== s.written) return false; // The theme redrew it.
+        s.node.nodeValue = s.original;
+        return true;
+      });
+      var row = rows[current];
+      if (!row) return;
+      var unit = variantPrice();
+      var each = tierUnitPrice(unit, row.tier);
+      if (each === unit) {
+        swapped = [];
+        return;
+      }
+      var from = vatPrices(unit);
+      var to = vatPrices(each);
+      var pairs = [];
+      [moneyFormat, displayFormat].forEach(function (f) {
+        pairs.push([formatMoney(from.inc, f), formatMoney(to.inc, f)]);
+        if (from.ex !== from.inc) pairs.push([formatMoney(from.ex, f), formatMoney(to.ex, f)]);
+      });
+      var walker = document.createTreeWalker(themeSection, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (n) {
+          var parent = n.parentNode;
+          if (!parent || root.contains(parent) || parent.closest("script, style, select, option, textarea, form [type='hidden']")) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          return n.nodeValue.trim().length && n.nodeValue.length <= 60 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        },
+      });
+      var node;
+      while ((node = walker.nextNode())) {
+        var text = node.nodeValue;
+        for (var p = 0; p < pairs.length; p++) {
+          var at = text.indexOf(pairs[p][0]);
+          // Skip "£11.99" when looking for "£1.99".
+          if (at === -1 || /\d/.test(text.charAt(at + pairs[p][0].length))) continue;
+          var written = text.slice(0, at) + pairs[p][1] + text.slice(at + pairs[p][0].length);
+          var existing = null;
+          for (var k = 0; k < swapped.length; k++) if (swapped[k].node === node) existing = swapped[k];
+          if (existing) existing.written = written;
+          else swapped.push({ node: node, original: text, written: written });
+          node.nodeValue = written;
+          break;
+        }
+      }
+    }
+    function scheduleThemePriceSwap() {
+      if (!style.updateProductPrice) return;
+      themePriceSwap();
+      // Some themes redraw their price after a quantity or variant change.
+      setTimeout(themePriceSwap, 150);
+      setTimeout(themePriceSwap, 600);
+    }
+
     function select(i, updateQuantity) {
       current = i;
       buttons.forEach(function (b, j) {
@@ -519,6 +594,7 @@
         b.el.tabIndex = j === i ? 0 : -1;
       });
       renderTotal();
+      scheduleThemePriceSwap();
       if (!updateQuantity) return;
       quantityInputs(form).forEach(function (input) {
         input.value = String(rows[i].qty);
@@ -549,6 +625,7 @@
         lastVariant = id;
         renderPrices();
         renderStock();
+        scheduleThemePriceSwap();
       }
     }
     document.addEventListener("change", watchVariant);
