@@ -4,7 +4,7 @@
   "Included Item" entries, so shared items (e.g. Tissue) are set up once and
   picked on every product that has them. Entry fields used:
     title           - the name; "Tissue: 2" or "Tissue x2" shows a quantity of 2
-    icon_optional   - icon image (else the image field, else a line icon
+    icon_optional   - icon image (else a line icon
                       picked from the name: bag, tissue, handle/ribbon, tag,
                       box, card; anything else gets a tick)
     short_description - small text under the name
@@ -40,7 +40,7 @@
       {%- if wi_items -%}
         {%- for wi_entry in wi_items -%}
           {%- assign wi_label = wi_entry.title.value | default: '' | strip -%}
-          {%- assign wi_image = wi_entry.icon_optional.value | default: wi_entry.image.value -%}
+          {%- assign wi_image = wi_entry.icon_optional.value -%}
           {%- assign wi_desc = wi_entry.short_description.value -%}
           {%- assign wi_hide = wi_entry.hide_title.value -%}
           {%- render 'vdp-included-item', label: wi_label, image: wi_image, desc: wi_desc, hide_title: wi_hide, qty_prefix: block.settings.qty_prefix -%}
