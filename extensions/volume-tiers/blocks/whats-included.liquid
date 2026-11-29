@@ -4,7 +4,7 @@
   "Included Item" entries, so shared items (e.g. Tissue) are set up once and
   picked on every product that has them. Entry fields used:
     title           - the name; "Tissue: 2" or "Tissue x2" shows a quantity of 2
-    icon_optional   - icon image (else a line icon
+    icon_optional   - icon image (else the image field, else a line icon
                       picked from the name: bag, tissue, handle/ribbon, tag,
                       box, card; anything else gets a tick)
     short_description - small text under the name
@@ -31,6 +31,7 @@
       --vdp-inc-bg: {{ block.settings.background_color }};
       margin-top: {{ block.settings.margin_top }}px;
       margin-bottom: {{ block.settings.margin_bottom }}px;
+      --vdp-inc-size: {{ block.settings.text_size | default: 15 }}px;
     "
   >
     {%- if block.settings.heading != blank -%}
@@ -40,7 +41,7 @@
       {%- if wi_items -%}
         {%- for wi_entry in wi_items -%}
           {%- assign wi_label = wi_entry.title.value | default: '' | strip -%}
-          {%- assign wi_image = wi_entry.icon_optional.value -%}
+          {%- assign wi_image = wi_entry.icon_optional.value | default: wi_entry.image.value -%}
           {%- assign wi_desc = wi_entry.short_description.value -%}
           {%- assign wi_hide = wi_entry.hide_title.value -%}
           {%- render 'vdp-included-item', label: wi_label, image: wi_image, desc: wi_desc, hide_title: wi_hide, qty_prefix: block.settings.qty_prefix -%}
@@ -77,7 +78,8 @@
       border-radius: 8px;
     }
     .vdp-included__icon { color: var(--vdp-inc-icon, currentColor); line-height: 0; }
-    .vdp-included__name { font-size: 0.9em; }
+    .vdp-included__item { font-size: var(--vdp-inc-size, 15px); }
+    .vdp-included__name { font-size: 1em; }
     .vdp-included__qty { font-weight: 700; }
     .vdp-included__desc { font-size: 0.8em; opacity: 0.8; }
     .vdp-included__img { width: 32px; height: 32px; object-fit: contain; }
@@ -111,6 +113,16 @@
       "id": "qty_prefix",
       "label": "Text before the quantity",
       "default": "x"
+    },
+    {
+      "type": "range",
+      "id": "text_size",
+      "label": "Item text size",
+      "min": 10,
+      "max": 24,
+      "step": 1,
+      "unit": "px",
+      "default": 15
     },
     {
       "type": "color",
