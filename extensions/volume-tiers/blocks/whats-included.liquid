@@ -48,6 +48,7 @@
       margin-top: {{ block.settings.margin_top }}px;
       margin-bottom: {{ block.settings.margin_bottom }}px;
       --vdp-inc-size: {{ block.settings.text_size | default: 12 }}px;
+      --vdp-inc-cols: {{ block.settings.columns | default: 4 }};
     "
   >
     {%- if block.settings.heading != blank -%}
@@ -78,8 +79,8 @@
     .vdp-included__heading { margin: 0 0 0.6em; font-weight: 600; }
     .vdp-included__list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(6.5em, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(var(--vdp-inc-cols, 4), minmax(0, 1fr));
+      gap: 12px;
       margin: 0;
       padding: 0;
       list-style: none;
@@ -93,6 +94,9 @@
       text-align: center;
       background: var(--vdp-inc-bg, transparent);
       border-radius: 8px;
+    }
+    @media (max-width: 380px) {
+      .vdp-included__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .vdp-included__icon { color: var(--vdp-inc-icon, currentColor); line-height: 0; }
     .vdp-included__item { font-size: var(--vdp-inc-size, 12px); line-height: 1.2; }
@@ -130,6 +134,16 @@
       "id": "qty_prefix",
       "label": "Text before the quantity",
       "default": "x"
+    },
+    {
+      "type": "range",
+      "id": "columns",
+      "label": "Columns",
+      "info": "Items keep the same width when there are fewer of them",
+      "min": 2,
+      "max": 6,
+      "step": 1,
+      "default": 4
     },
     {
       "type": "range",
