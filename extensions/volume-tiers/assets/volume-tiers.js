@@ -530,9 +530,11 @@
     // differ, so find short text in this product's section showing the
     // full price (with or without VAT) and swap in the tier's price.
     var themeSection = root.closest("[id^='shopify-section-']");
+    // On in the store's Settings or in this offer's own style.
+    var swapPrice = !!(style.updateProductPrice || shopSettings.updateProductPrice);
     var swapped = []; // { node, original, written }
     function themePriceSwap() {
-      if (!style.updateProductPrice || !themeSection) return;
+      if (!swapPrice || !themeSection) return;
       swapped = swapped.filter(function (s) {
         if (s.node.nodeValue !== s.written) return false; // The theme redrew it.
         s.node.nodeValue = s.original;
@@ -580,7 +582,7 @@
       }
     }
     function scheduleThemePriceSwap() {
-      if (!style.updateProductPrice) return;
+      if (!swapPrice) return;
       themePriceSwap();
       // Some themes redraw their price after a quantity or variant change.
       setTimeout(themePriceSwap, 150);

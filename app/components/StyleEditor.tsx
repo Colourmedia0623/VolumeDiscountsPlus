@@ -244,7 +244,7 @@ export function StyleEditor({
         )}
         <s-switch
           label="Show the picked tier's price in the product price at the top of the page"
-          details="Swaps the theme's price (with and without VAT) for the tier's price each. Works with most themes."
+          details="Swaps the theme's price (with and without VAT) for the tier's price each. On in Settings means on for every offer. Works with most themes."
           checked={!!s.updateProductPrice}
           onChange={(e) => onChange({ updateProductPrice: e.currentTarget.checked })}
         />
