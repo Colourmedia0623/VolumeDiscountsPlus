@@ -1,6 +1,7 @@
 {%- comment -%}
   One tile of the "What's included" block.
   label: "Tissue: 2", "Tissue x2" or "Tissue"; image: optional image file;
+  qty: optional quantity that overrides one in the label;
   desc: optional small text; hide_title: true hides the name.
 {%- endcomment -%}
 {%- assign vi_name = label -%}
@@ -21,6 +22,9 @@
       {%- assign vi_name = label | slice: 0, vi_keep | strip -%}
     {%- endif -%}
   {%- endif -%}
+{%- endif -%}
+{%- if qty != blank -%}
+  {%- assign vi_qty = qty | append: '' -%}
 {%- endif -%}
 {%- assign vi_key = vi_name | downcase -%}
 <li class="vdp-included__item">
