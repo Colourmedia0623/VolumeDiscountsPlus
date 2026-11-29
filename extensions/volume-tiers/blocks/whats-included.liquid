@@ -9,6 +9,9 @@
                       box, card; anything else gets a tick)
     short_description - small text under the name
     hide_title      - hide the name
+  Quantities: the "Whats Included Quantities" field (custom.whats_included_quantities,
+  list of whole numbers) on the same product or collection as the list, in the
+  same order as the items. A number there wins over one in the item's title.
   Products without their own list use the list on the first of their
   collections that has one (collection metafield custom.whats_included).
   Older multi-line text values ("Name: qty" per line) still work.
@@ -16,11 +19,13 @@
 {%- endcomment -%}
 {%- assign wi_product = block.settings.product | default: product -%}
 {%- assign wi_field = wi_product.metafields.custom.whats_included -%}
+{%- assign wi_qtys = wi_product.metafields.custom.whats_included_quantities.value -%}
 {%- if wi_field.value == blank -%}
   {%- comment -%} No list on the product: use the first of its collections that has one. {%- endcomment -%}
   {%- for wi_collection in wi_product.collections -%}
     {%- if wi_collection.metafields.custom.whats_included.value != blank -%}
       {%- assign wi_field = wi_collection.metafields.custom.whats_included -%}
+      {%- assign wi_qtys = wi_collection.metafields.custom.whats_included_quantities.value -%}
       {%- break -%}
     {%- endif -%}
   {%- endfor -%}
@@ -55,7 +60,8 @@
           {%- assign wi_image = wi_entry.icon_optional.value | default: wi_entry.image.value -%}
           {%- assign wi_desc = wi_entry.short_description.value -%}
           {%- assign wi_hide = wi_entry.hide_title.value -%}
-          {%- render 'vdp-included-item', label: wi_label, image: wi_image, desc: wi_desc, hide_title: wi_hide, qty_prefix: block.settings.qty_prefix -%}
+          {%- assign wi_qty = wi_qtys[forloop.index0] -%}
+          {%- render 'vdp-included-item', label: wi_label, qty: wi_qty, image: wi_image, desc: wi_desc, hide_title: wi_hide, qty_prefix: block.settings.qty_prefix -%}
         {%- endfor -%}
       {%- else -%}
         {%- assign wi_lines = wi_text | newline_to_br | split: '<br />' -%}
@@ -111,7 +117,7 @@
     },
     {
       "type": "paragraph",
-      "content": "Pick each product's items in its \"Whats Included\" field in Shopify admin. Write the quantity in the item's title, e.g. Tissue: 2. Products with no list use their collection's \"Whats Included\" field."
+      "content": "Pick each product's items in its \"Whats Included\" field in Shopify admin. Write the quantity in the item's title, e.g. Tissue: 2. Set quantities in \"Whats Included Quantities\", in the same order as the items. Products with no list use their collection's."
     },
     {
       "type": "text",
