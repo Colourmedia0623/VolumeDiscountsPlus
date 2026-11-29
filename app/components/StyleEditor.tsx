@@ -146,7 +146,7 @@ export function StyleEditor({
   return (
     <s-stack gap="large-100">
       <Group title="Layout">
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
           <LayoutTile
             label="Stacked list"
             hint="One row per tier"
@@ -181,7 +181,66 @@ export function StyleEditor({
               ))}
             </div>
           </LayoutTile>
+          <LayoutTile
+            label="Price cards"
+            hint="Add 18 · £4.89/unit · Save 5%"
+            selected={s.layout === "cards"}
+            onClick={() => onChange({ layout: "cards" })}
+          >
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  style={{ ...miniCard(i === 1), flexDirection: "column", alignItems: "flex-start", height: 52, justifyContent: "center", gap: 4 }}
+                >
+                  <span style={miniLine(16)} />
+                  <span style={{ ...miniLine(20), opacity: 0.5 }} />
+                  <span style={{ ...miniLine(14), background: "#1f8a4c" }} />
+                </div>
+              ))}
+            </div>
+          </LayoutTile>
         </div>
+        {s.layout === "cards" && (
+          <s-stack gap="small-200">
+            <s-text color="subdued">
+              Use {"{qty}"} for the quantity, {"{price}"} for the price each and {"{percent}"} for the saving.
+              A tier&apos;s own title replaces the card title.
+            </s-text>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+              <s-text-field
+                label="Card title"
+                value={s.cardTitleText}
+                onInput={(e) => onChange({ cardTitleText: e.currentTarget.value })}
+              />
+              <s-text-field
+                label="Price line"
+                value={s.cardPriceText}
+                onInput={(e) => onChange({ cardPriceText: e.currentTarget.value })}
+              />
+              <s-text-field
+                label="Saving line"
+                value={s.cardSaveText}
+                onInput={(e) => onChange({ cardSaveText: e.currentTarget.value })}
+              />
+              <s-text-field
+                label="Full-price line"
+                details="Shown on cards with no discount"
+                value={s.cardVatText}
+                onInput={(e) => onChange({ cardVatText: e.currentTarget.value })}
+              />
+              <s-number-field
+                label="VAT rate"
+                suffix="%"
+                min={0}
+                max={100}
+                details="0 hides the full-price line"
+                value={String(s.vatRate)}
+                onInput={(e) => onChange({ vatRate: Math.max(0, Number(e.currentTarget.value) || 0) })}
+              />
+            </div>
+          </s-stack>
+        )}
       </Group>
 
       <Group title="Shape">
