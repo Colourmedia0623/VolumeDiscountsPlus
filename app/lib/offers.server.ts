@@ -506,6 +506,8 @@ export async function publishWidgetData(admin: Admin, shop: string) {
   const now = new Date().toISOString();
   const payload = {
     settings,
+    // Built-in discounts round each item's discount down to the penny.
+    builtin: engine === "builtin",
     offers: offers
       .map((o) => ({ id: o.id, config: parseConfig(o.config) }))
       // Drop offers that have already ended; future ones stay so the widget

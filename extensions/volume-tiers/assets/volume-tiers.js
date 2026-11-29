@@ -116,9 +116,16 @@
     return rounded > 0 && rounded <= cents ? rounded : cents;
   }
 
+  // Stores on Shopify's built-in discounts: Shopify works out a % discount per
+  // item and rounds it down (20% of £1.99 is 39p off, so £1.60).
+  var builtinRounding = false;
+
   /** Unit price in cents after the tier (same maths as the Function). */
   function tierUnitPrice(unit, tier) {
     if (!tier || tier.type === "none") return unit;
+    if (builtinRounding && tier.type === "percentage") {
+      return Math.max(0, unit - Math.floor((unit * Math.min(tier.value, 100)) / 100 + 1e-9));
+    }
     var amount = tier.value * 100 * currencyRate();
     var price = unit;
     if (tier.type === "percentage") price = unit * (1 - Math.min(tier.value, 100) / 100);
@@ -129,7 +136,7 @@
 
   /** Total in cents for `qty` items. Unrounded % tiers apply to the line total, like checkout. */
   function tierTotal(unit, tier, qty) {
-    if (tier && tier.type === "percentage" && !tier.rounding) {
+    if (tier && tier.type === "percentage" && !tier.rounding && !builtinRounding) {
       return Math.round(unit * qty * (1 - Math.min(tier.value, 100) / 100));
     }
     return tierUnitPrice(unit, tier) * qty;
@@ -256,6 +263,7 @@
 
     var offer = findOffer(data.offers, product);
     if (!offer) return;
+    builtinRounding = data.builtin === true;
 
     var display = offer.display || {};
     var style = offer.style || data.settings || {};
