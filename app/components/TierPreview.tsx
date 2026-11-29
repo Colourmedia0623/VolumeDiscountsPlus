@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  cardTexts,
   discountTag,
   discountedUnitPrice,
   rangeTitle,
@@ -72,6 +73,7 @@ export function TierPreview({
   const preKey = pre ? `t${config.tiers.indexOf(pre)}` : rows[0]?.key;
   const activeKey = rows.some((r) => r.key === selected) ? selected : preKey;
   const active = rows.find((r) => r.key === activeKey) ?? rows[0];
+  const cards = s.layout === "cards";
   const grid = s.layout === "grid";
   const gap = s.spacing ?? 12;
 
@@ -88,8 +90,12 @@ export function TierPreview({
         style={{
           display: "grid",
           gap,
-          paddingTop: grid ? 8 : 0,
-          gridTemplateColumns: grid ? `repeat(${Math.min(rows.length, 3)}, minmax(0, 1fr))` : "1fr",
+          paddingTop: grid || cards ? 8 : 0,
+          gridTemplateColumns: cards
+            ? `repeat(${Math.min(rows.length, 4)}, minmax(0, 1fr))`
+            : grid
+              ? `repeat(${Math.min(rows.length, 3)}, minmax(0, 1fr))`
+              : "1fr",
         }}
       >
         {rows.map((r) => {
@@ -102,6 +108,66 @@ export function TierPreview({
           const showEach = config.priceDisplay === "each";
           const price = showEach ? each : tierTotal(unitPrice, r.tier, r.qty);
           const compare = showEach ? unitPrice : unitPrice * r.qty;
+          if (cards) {
+            const text = cardTexts(s, r.qty, unitPrice, r.tier, money);
+            const hover = !isActive && hovered === r.key;
+            return (
+              <button
+                type="button"
+                key={r.key}
+                onClick={() => setSelected(r.key)}
+                onMouseEnter={() => setHovered(r.key)}
+                onMouseLeave={() => setHovered(null)}
+                style={{
+                  position: "relative",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 8,
+                  textAlign: "left",
+                  padding: gap + 6,
+                  borderRadius: s.borderRadius,
+                  border: `${s.borderWidth ?? 2}px solid ${isActive ? s.accentColor : "transparent"}`,
+                  background: isActive
+                    ? s.selectedBackgroundColor
+                    : hover
+                      ? s.hoverBackgroundColor || s.backgroundColor
+                      : s.backgroundColor,
+                  boxShadow: hover ? `inset 0 0 0 1px ${s.hoverBorderColor || "rgba(0,0,0,0.15)"}` : undefined,
+                  color: hoverInk ?? s.textColor,
+                  cursor: "pointer",
+                  font: "inherit",
+                }}
+              >
+                {r.badge && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: -10,
+                      left: 12,
+                      whiteSpace: "nowrap",
+                      background: s.badgeColor,
+                      color: s.badgeTextColor,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "2px 9px",
+                      borderRadius: 999,
+                    }}
+                  >
+                    {r.badge}
+                  </span>
+                )}
+                <span style={{ fontWeight: 700, fontSize: 15, color: hoverInk ?? (s.titleColor || undefined) }}>
+                  {r.tier?.title || text.title}
+                </span>
+                {r.subtitle && (
+                  <span style={{ fontSize: 12, fontWeight: 600, opacity: 0.8, color: hoverInk ?? (s.subtitleColor || undefined) }}>{r.subtitle}</span>
+                )}
+                <span style={{ opacity: 0.7, color: hoverInk ?? (s.priceColor || undefined) }}>{text.price}</span>
+                {text.note && <span style={{ fontWeight: 700, color: s.tagColor || s.accentColor }}>{text.note}</span>}
+              </button>
+            );
+          }
           return (
             <button
               type="button"

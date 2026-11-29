@@ -122,7 +122,14 @@ export interface WidgetSettings {
   borderRadius: number;
   /** Gap between cards and their inner padding, in px. */
   spacing: number;
-  layout: "stack" | "grid";
+  layout: "stack" | "grid" | "cards";
+  /** "Price cards" layout: card wording and the VAT rate for the inc-VAT line. */
+  cardTitleText: string;
+  cardPriceText: string;
+  cardSaveText: string;
+  cardVatText: string;
+  /** % added for the inc-VAT line on full-price cards. 0 hides it. */
+  vatRate: number;
   /** Store-wide display formats (Settings page). Not changed per offer. */
   dateFormat: DateFormat;
   currencyFormat: CurrencyFormat;
@@ -151,6 +158,11 @@ export const DEFAULT_WIDGET_SETTINGS: WidgetSettings = {
   borderRadius: 10,
   spacing: 12,
   layout: "stack",
+  cardTitleText: "Add {qty}",
+  cardPriceText: "{price}/unit",
+  cardSaveText: "Save {percent}%",
+  cardVatText: "{price} Inc VAT",
+  vatRate: 20,
   dateFormat: "d MMM yyyy",
   currencyFormat: "store",
 };
@@ -565,4 +577,46 @@ export function discountTag(
     /\{discount\}/g,
     amount,
   );
+}
+
+/** Whole-number % saved per unit by a tier, or 0 for none. */
+export function savePercent(unit: number, t: Tier | null): number {
+  if (!t || t.type === "none") return 0;
+  if (t.type === "percentage") return Math.max(0, Math.min(t.value, 100));
+  if (!(unit > 0)) return 0;
+  return Math.max(0, Math.round((1 - discountedUnitPrice(unit, t) / unit) * 100));
+}
+
+/**
+ * Text of a "Price cards" card. Mirrors volume-tiers.js.
+ * The green line says "Save X%", or the inc-VAT price on full-price cards.
+ */
+export function cardTexts(
+  s: Pick<
+    WidgetSettings,
+    "cardTitleText" | "cardPriceText" | "cardSaveText" | "cardVatText" | "vatRate"
+  >,
+  qty: number,
+  unit: number,
+  t: Tier | null,
+  money: (n: number) => string,
+) {
+  const each = discountedUnitPrice(unit, t);
+  const pct = savePercent(unit, t);
+  const fill = (template: string, price: number) =>
+    template
+      .replace(/\{qty\}/g, String(qty))
+      .replace(/\{price\}/g, money(price))
+      .replace(/\{percent\}/g, String(pct));
+  const vat = Number(s.vatRate) || 0;
+  return {
+    title: fill(s.cardTitleText ?? "Add {qty}", each),
+    price: fill(s.cardPriceText ?? "{price}/unit", each),
+    note:
+      pct > 0
+        ? fill(s.cardSaveText ?? "Save {percent}%", each)
+        : vat > 0
+          ? fill(s.cardVatText ?? "{price} Inc VAT", Math.round(each * (100 + vat)) / 100)
+          : "",
+  };
 }

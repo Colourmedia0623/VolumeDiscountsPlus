@@ -196,8 +196,20 @@
     if (style.borderRadius != null) root.style.setProperty("--vdp-radius", style.borderRadius + "px");
     if (style.spacing != null) root.style.setProperty("--vdp-space", style.spacing + "px");
     if (style.borderWidth != null) root.style.setProperty("--vdp-border-width", style.borderWidth + "px");
-    root.classList.remove("vdp-tiers--stack", "vdp-tiers--grid");
-    root.classList.add("vdp-tiers--" + (style.layout === "grid" ? "grid" : "stack"));
+    root.classList.remove("vdp-tiers--stack", "vdp-tiers--grid", "vdp-tiers--cards");
+    root.classList.add("vdp-tiers--" + layoutName(style));
+  }
+
+  function layoutName(style) {
+    return style && (style.layout === "grid" || style.layout === "cards") ? style.layout : "stack";
+  }
+
+  /** Whole-number % saved per unit (same as savePercent in app/lib/offers.ts). */
+  function savePercent(unit, tier) {
+    if (!tier || tier.type === "none") return 0;
+    if (tier.type === "percentage") return Math.max(0, Math.min(tier.value, 100));
+    if (!(unit > 0)) return 0;
+    return Math.max(0, Math.round((1 - tierUnitPrice(unit, tier) / unit) * 100));
   }
 
   function el(tag, className, text) {
@@ -246,7 +258,9 @@
     if (!offer) return;
 
     var display = offer.display || {};
-    applyStyle(root, offer.style || data.settings);
+    var style = offer.style || data.settings || {};
+    applyStyle(root, style);
+    var cards = layoutName(style) === "cards";
     var shopSettings = data.settings || {};
     var activeCurrency =
       (window.Shopify && window.Shopify.currency && window.Shopify.currency.active) || root.getAttribute("data-currency");
@@ -286,6 +300,7 @@
         qty: bandQty[i].minQty,
         tier: b ? b.tier : null,
         index: b ? b.index : -1,
+        customTitle: (b && b.tier.title) || "",
         title: (b && b.tier.title) || rangeTitle(bandQty, i, display.unitName),
         subtitle: (b && b.tier.subtitle) || "",
         badge: (b && b.tier.badge) || "",
@@ -304,12 +319,48 @@
       footer.hidden = !display.footerText;
     }
 
+    function arrowKeys(e, i) {
+      var next = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+      if (!next) return;
+      e.preventDefault();
+      // Skip tiers there isn't enough stock for.
+      var j = i;
+      for (var step = 0; step < rows.length; step++) {
+        j = (j + next + rows.length) % rows.length;
+        if (!buttons[j].el.disabled) break;
+      }
+      if (j === i) return;
+      select(j, true);
+      buttons[j].el.focus();
+    }
+
     var buttons = rows.map(function (row, i) {
       var btn = el("button", "vdp-tier" + (row.badge ? " vdp-tier--has-badge" : ""));
       btn.type = "button";
       btn.setAttribute("role", "radio");
       btn.setAttribute("aria-checked", "false");
       if (row.badge) btn.appendChild(el("span", "vdp-tier__badge", row.badge));
+      if (cards) {
+        // "Price cards": Add 18 / £4.89/unit / Save 5%.
+        var cardTitle = el("span", "vdp-tier__title");
+        var cardPrice = el("span", "vdp-tier__unit");
+        var cardNote = el("span", "vdp-tier__save");
+        btn.appendChild(cardTitle);
+        if (row.subtitle) btn.appendChild(el("span", "vdp-tier__subtitle", row.subtitle));
+        btn.appendChild(cardPrice);
+        btn.appendChild(cardNote);
+        var cardStock = el("span", "vdp-tier__stock");
+        cardStock.hidden = true;
+        btn.appendChild(cardStock);
+        btn.addEventListener("click", function () {
+          select(i, true);
+        });
+        btn.addEventListener("keydown", function (e) {
+          arrowKeys(e, i);
+        });
+        list.appendChild(btn);
+        return { el: btn, title: cardTitle, unit: cardPrice, note: cardNote, stock: cardStock };
+      }
       btn.appendChild(el("span", "vdp-tier__radio"));
       var main = el("span", "vdp-tier__main");
       var title = el("span", "vdp-tier__title");
@@ -334,18 +385,7 @@
         select(i, true);
       });
       btn.addEventListener("keydown", function (e) {
-        var next = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
-        if (!next) return;
-        e.preventDefault();
-        // Skip tiers there isn't enough stock for.
-        var j = i;
-        for (var step = 0; step < rows.length; step++) {
-          j = (j + next + rows.length) % rows.length;
-          if (!buttons[j].el.disabled) break;
-        }
-        if (j === i) return;
-        select(j, true);
-        buttons[j].el.focus();
+        arrowKeys(e, i);
       });
       list.appendChild(btn);
       return { el: btn, tag: tag, price: price, suffix: suffix, compare: compare, stock: stockNote };
@@ -430,6 +470,31 @@
     function renderPrices() {
       var unit = variantPrice();
       var showEach = display.priceDisplay === "each";
+      if (cards) {
+        var vat = style.vatRate == null ? 20 : Number(style.vatRate) || 0;
+        rows.forEach(function (row, i) {
+          var b = buttons[i];
+          var eachPrice = tierUnitPrice(unit, row.tier);
+          var pct = savePercent(unit, row.tier);
+          var fill = function (template, cents) {
+            return String(template)
+              .replace(/\{qty\}/g, String(row.qty))
+              .replace(/\{price\}/g, formatMoney(cents, displayFormat))
+              .replace(/\{percent\}/g, String(pct));
+          };
+          b.title.textContent = row.customTitle || fill(style.cardTitleText || "Add {qty}", eachPrice);
+          b.unit.textContent = fill(style.cardPriceText || "{price}/unit", eachPrice);
+          b.note.textContent =
+            pct > 0
+              ? fill(style.cardSaveText || "Save {percent}%", eachPrice)
+              : vat > 0
+                ? fill(style.cardVatText || "{price} Inc VAT", Math.round((eachPrice * (100 + vat)) / 100))
+                : "";
+          b.note.hidden = !b.note.textContent;
+        });
+        renderTotal();
+        return;
+      }
       rows.forEach(function (row, i) {
         var b = buttons[i];
         var eachPrice = tierUnitPrice(unit, row.tier);
