@@ -165,7 +165,7 @@ export const DEFAULT_WIDGET_SETTINGS: WidgetSettings = {
   cardSaveText: "Save {percent}%",
   cardVatText: "{price} Inc VAT",
   vatRate: 20,
-  updateProductPrice: false,
+  updateProductPrice: true,
   dateFormat: "d MMM yyyy",
   currencyFormat: "store",
 };
