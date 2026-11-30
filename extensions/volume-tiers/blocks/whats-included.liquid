@@ -10,8 +10,9 @@
     short_description - small text under the name
     hide_title      - hide the name
   Quantities: the "Whats Included Quantities" field (custom.whats_included_quantities,
-  list of whole numbers) on the same product or collection as the list, in the
-  same order as the items. A number there wins over one in the item's title.
+  list of whole numbers), in the same order as the items. The product's own
+  quantities win, even when the items come from a collection; otherwise the
+  collection's are used. A number there wins over one in the item's title.
   Products without their own list use the list on the first of their
   collections that has one (collection metafield custom.whats_included).
   Older multi-line text values ("Name: qty" per line) still work.
@@ -25,7 +26,9 @@
   {%- for wi_collection in wi_product.collections -%}
     {%- if wi_collection.metafields.custom.whats_included.value != blank -%}
       {%- assign wi_field = wi_collection.metafields.custom.whats_included -%}
-      {%- assign wi_qtys = wi_collection.metafields.custom.whats_included_quantities.value -%}
+      {%- if wi_qtys == blank -%}
+        {%- assign wi_qtys = wi_collection.metafields.custom.whats_included_quantities.value -%}
+      {%- endif -%}
       {%- break -%}
     {%- endif -%}
   {%- endfor -%}
