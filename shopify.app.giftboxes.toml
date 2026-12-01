@@ -32,3 +32,13 @@ api_version = "2026-10"
   [[webhooks.subscriptions]]
   uri = "/webhooks/compliance"
   compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+
+# Shopify requires apps that run on the online store (theme app extension)
+# to declare the origins their storefront code calls.
+# https://shopify.dev/docs/apps/build/security/storefront/declare-network-access
+# The theme extension only calls the shop's own domain (/cart.js) and loads
+# its assets via asset_url, so nothing external is needed. An empty list
+# counts as a declaration. Add any new external origin here before
+# storefront code starts calling it.
+[network_access]
+allowed_sources = []
