@@ -52,6 +52,10 @@ export interface OfferConfig {
   headingLines: boolean;
   /** Plural name used in automatic tier titles, e.g. "mugs" in "18 - 35 mugs". */
   unitName: string;
+  /** Sell only in multiples of this many (minimum order too). 1 = sold singly. */
+  packSize: number;
+  /** What a pack is called on the product page, e.g. "Carton". */
+  packName: string;
   /** Tag next to the title, e.g. "5% OFF". */
   showDiscountTag: boolean;
   /** `{discount}` is replaced by "5%" or "£0.10". */
@@ -344,6 +348,8 @@ export function defaultOfferConfig(): OfferConfig {
     heading: "Buy more, save more",
     headingLines: true,
     unitName: "items",
+    packSize: 1,
+    packName: "Carton",
     showDiscountTag: true,
     discountTagText: "{discount} OFF",
     priceDisplay: "each",
@@ -403,13 +409,23 @@ export function parseSettings(json: string | null | undefined): WidgetSettings {
 export function validateOffer(title: string, config: OfferConfig): string[] {
   const errors: string[] = [];
   if (!title.trim()) errors.push("Give the offer a name.");
-  if (!config.tiers.length) errors.push("Add at least one tier.");
+  const pack = config.packSize;
+  if (!Number.isInteger(pack) || pack < 1) {
+    errors.push("Pack size must be a whole number of 1 or more.");
+  }
+  // An offer that only sets a pack size doesn't need any discounts.
+  if (!config.tiers.length && !(pack > 1)) errors.push("Add at least one tier.");
 
   const seen = new Set<number>();
   config.tiers.forEach((t, i) => {
     const n = `Tier ${i + 1}`;
     if (!Number.isInteger(t.minQty) || t.minQty < 1) {
       errors.push(`${n}: quantity must be a whole number of 1 or more.`);
+    }
+    if (pack > 1 && t.minQty % pack !== 0) {
+      errors.push(
+        `${n}: quantity must be a multiple of the pack size (${pack}, ${pack * 2}, ${pack * 3}…).`,
+      );
     }
     if (seen.has(t.minQty))
       errors.push(`${n}: two tiers use quantity ${t.minQty}.`);
@@ -530,9 +546,15 @@ export function tierTotal(unit: number, t: Tier | null, qty: number): number {
 
 /**
  * Automatic card title from the tier ranges, e.g. "1 - 17 mugs", "18 - 35 mugs",
- * "36+ mugs". `tiers` must be sorted by quantity.
+ * "36+ mugs". `tiers` must be sorted by quantity. With a pack size of 6, a band
+ * ending before 18 reads "6 - 12" because 13 to 17 can't be bought.
  */
-export function rangeTitle(tiers: Tier[], i: number, unitName: string): string {
+export function rangeTitle(
+  tiers: Tier[],
+  i: number,
+  unitName: string,
+  packSize = 1,
+): string {
   const from = tiers[i].minQty;
   const next = tiers[i + 1]?.minQty;
   let unit = unitName.trim();
@@ -541,9 +563,9 @@ export function rangeTitle(tiers: Tier[], i: number, unitName: string): string {
   const range =
     next === undefined
       ? `${from}+`
-      : next - 1 <= from
+      : next - packSize <= from
         ? `${from}`
-        : `${from} - ${next - 1}`;
+        : `${from} - ${next - packSize}`;
   return unit ? `${range} ${unit}` : range;
 }
 
@@ -625,4 +647,42 @@ export function cardTexts(
           ? fill(s.cardVatText ?? "{price} Inc VAT", Math.round(each * (100 + vat)) / 100)
           : "",
   };
+}
+
+/** True when a pack-only offer has no discounts, so there are no cards to show. */
+export function packOnly(config: Pick<OfferConfig, "packSize" | "tiers">) {
+  return (
+    config.packSize > 1 &&
+    config.tiers.every(
+      (t) => t.type === "none" || (t.type !== "fixedPrice" && !(t.value > 0)),
+    )
+  );
+}
+
+/** Lines of the pack price, e.g. £10.20 "per Carton of 6 Boxes (Excl. VAT)". Mirrors volume-tiers.js. */
+export function packLines(
+  config: Pick<OfferConfig, "packSize" | "packName" | "unitName">,
+  vatRate: number,
+  unit: number,
+  t: Tier | null,
+): { price: number; text: string }[] {
+  const each = discountedUnitPrice(unit, t);
+  const ex = vatRate > 0 ? " (Excl. VAT)" : "";
+  const of = [String(config.packSize), config.unitName.trim()]
+    .filter(Boolean)
+    .join(" ");
+  const lines = [
+    {
+      price: tierTotal(unit, t, config.packSize),
+      text: `per ${config.packName.trim() || "Pack"} of ${of}${ex}`,
+    },
+    { price: each, text: `per unit${ex}` },
+  ];
+  if (vatRate > 0) {
+    lines.push({
+      price: Math.round(each * (100 + vatRate)) / 100,
+      text: "per unit (Incl. VAT)",
+    });
+  }
+  return lines;
 }
