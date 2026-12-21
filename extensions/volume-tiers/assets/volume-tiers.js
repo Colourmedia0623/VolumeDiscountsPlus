@@ -377,6 +377,27 @@
         packEl.appendChild(line);
       });
       packEl.hidden = false;
+      hideThemePrice();
+    }
+
+    // The pack lines already include the unit price with and without VAT, so
+    // hide the theme's own price beside this block. Only touches a block that
+    // holds this product's price and nothing else but VAT wording.
+    function hideThemePrice() {
+      var wrapper = root.closest(".shopify-app-block") || root;
+      if (!wrapper.parentElement) return;
+      var v = vatPrices(variantPrice());
+      var prices = [formatMoney(v.inc, moneyFormat), formatMoney(v.ex, moneyFormat)];
+      Array.prototype.forEach.call(wrapper.parentElement.children, function (node) {
+        if (node === wrapper || /^(SCRIPT|STYLE|NOSCRIPT|LINK|FORM)$/.test(node.tagName) || node.querySelector("input, button, select")) return;
+        var words = node.textContent;
+        var hasPrice = prices.some(function (price) {
+          return words.indexOf(price) !== -1;
+        });
+        if (!hasPrice) return;
+        var rest = words.replace(/\b(inc|incl|including|ex|exc|excl|excluding|vat|tax)\b/gi, "").replace(/[\d\s.,:()/|£$€-]/g, "");
+        if (!rest) node.style.setProperty("display", "none", "important");
+      });
     }
 
     /** Is this form (main or sticky "add to basket") for this product? */
@@ -728,6 +749,8 @@
         scheduleThemePriceSwap();
       }
       snapAll();
+      // Themes can redraw their price after a variant change.
+      if (pack > 1) hideThemePrice();
     }
     document.addEventListener("change", watchVariant);
     setInterval(watchVariant, 600);
