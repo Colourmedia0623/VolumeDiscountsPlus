@@ -297,3 +297,24 @@
 .vdp-tiers--cards .vdp-tier:hover:not([aria-checked="true"]):not(:disabled) .vdp-tier__unit {
   color: var(--vdp-text-hover, var(--vdp-price, inherit));
 }
+/* Price of a whole pack, above the tiers, for products sold in multiples. */
+.vdp-pack {
+  margin-bottom: 1em;
+}
+.vdp-pack__line {
+  margin: 0 0 0.2em;
+  line-height: 1.3;
+}
+.vdp-pack__price {
+  font-size: 1.4em;
+}
+.vdp-pack__line:first-child {
+  margin-bottom: 0.45em;
+}
+.vdp-pack__line:first-child .vdp-pack__price {
+  font-size: 2em;
+  color: var(--vdp-accent);
+}
+.vdp-pack__text {
+  opacity: 0.7;
+}

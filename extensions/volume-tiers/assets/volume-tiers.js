@@ -31,7 +31,7 @@
     var collections = product.collections || [];
     for (var i = 0; i < offers.length; i++) {
       var o = offers[i];
-      if (!isLive(o, now) || !o.tiers || !o.tiers.length) continue;
+      if (!isLive(o, now) || !o.tiers || (!o.tiers.length && !(o.packSize > 1))) continue;
       if (o.scope === "all") return o;
       if (o.scope === "products" && o.productIds.indexOf(product.id) !== -1) return o;
       if (
@@ -143,10 +143,10 @@
   }
 
   /** "18 - 35 mugs", "36+ mugs". `bands` is sorted by quantity. */
-  function rangeTitle(bands, i, unitName) {
+  function rangeTitle(bands, i, unitName, pack) {
     var from = bands[i].minQty;
     var next = bands[i + 1] && bands[i + 1].minQty;
-    var range = next === undefined ? from + "+" : next - 1 <= from ? String(from) : from + " - " + (next - 1);
+    var range = next === undefined ? from + "+" : next - pack <= from ? String(from) : from + " - " + (next - pack);
     var unit = (unitName || "").trim();
     // "1 item", not "1 items" (same as singular() in app/lib/offers.ts).
     if (from === 1 && next === 2 && !/(ss|us|is)$/i.test(unit)) {
@@ -265,6 +265,8 @@
     if (!offer) return;
     builtinRounding = data.builtin === true;
 
+    // Sold in multiples of `pack` (minimum too). 1 = sold singly.
+    var pack = Math.max(1, Math.floor(Number(offer.packSize)) || 1);
     var display = offer.display || {};
     var style = offer.style || data.settings || {};
     applyStyle(root, style);
@@ -309,9 +311,9 @@
 
     // Bands in quantity order; null = full-price card below the first tier.
     var bands = sorted.slice();
-    if (offer.showSingleTier && sorted[0].tier.minQty > 1) bands.unshift(null);
+    if (!sorted.length || (offer.showSingleTier && sorted[0].tier.minQty > pack)) bands.unshift(null);
     var bandQty = bands.map(function (b) {
-      return { minQty: b ? b.tier.minQty : 1 };
+      return { minQty: b ? b.tier.minQty : pack };
     });
     var rows = bands.map(function (b, i) {
       return {
@@ -319,7 +321,7 @@
         tier: b ? b.tier : null,
         index: b ? b.index : -1,
         customTitle: (b && b.tier.title) || "",
-        title: (b && b.tier.title) || rangeTitle(bandQty, i, display.unitName),
+        title: (b && b.tier.title) || rangeTitle(bandQty, i, display.unitName, pack),
         subtitle: (b && b.tier.subtitle) || "",
         badge: (b && b.tier.badge) || "",
       };
@@ -335,6 +337,89 @@
     if (footer) {
       footer.textContent = display.footerText || "";
       footer.hidden = !display.footerText;
+    }
+
+    // A pack size with no discounts: show the pack price but no cards.
+    if (
+      pack > 1 &&
+      rows.every(function (r) {
+        return !r.tier || r.tier.type === "none";
+      })
+    ) {
+      list.hidden = true;
+      heading.hidden = true;
+    }
+
+    // "£10.20 per Carton of 6 Boxes (Excl. VAT)", then the price of one.
+    var packEl = root.querySelector("[data-vdp-pack]");
+    function renderPack() {
+      if (!packEl || pack <= 1) return;
+      var row = rows[Math.max(0, current)];
+      var each = vatPrices(tierUnitPrice(variantPrice(), row.tier));
+      var ex = vatRate > 0 ? " " + (root.getAttribute("data-text-ex-vat") || "(Excl. VAT)") : "";
+      var unitText = root.getAttribute("data-text-pack-unit") || "per unit";
+      var perPack = (root.getAttribute("data-text-pack-per") || "per {pack} of {count} {items}")
+        .replace("{pack}", (offer.packName || "").trim() || "Pack")
+        .replace("{count}", String(pack))
+        .replace("{items}", (display.unitName || "").trim())
+        .trim();
+      var lines = [
+        [vatPrices(tierTotal(variantPrice(), row.tier, pack)).ex, perPack + ex],
+        [each.ex, unitText + ex],
+      ];
+      if (vatRate > 0) lines.push([each.inc, unitText + " " + (root.getAttribute("data-text-inc-vat") || "(Incl. VAT)")]);
+      packEl.textContent = "";
+      lines.forEach(function (l) {
+        var line = el("div", "vdp-pack__line");
+        line.appendChild(el("span", "vdp-pack__price", formatMoney(l[0], displayFormat)));
+        line.appendChild(document.createTextNode(" "));
+        line.appendChild(el("span", "vdp-pack__text", l[1]));
+        packEl.appendChild(line);
+      });
+      packEl.hidden = false;
+    }
+
+    /** Is this form (main or sticky "add to basket") for this product? */
+    function isProductForm(f) {
+      var idInput = f && f.querySelector("[name='id']");
+      var id = Number(idInput && idInput.value);
+      return product.variants.some(function (v) {
+        return v.id === id;
+      });
+    }
+
+    /**
+     * Nearest quantity that can be bought. One step down from a valid quantity
+     * (the theme's minus button) drops a pack; anything else rounds up.
+     */
+    function packQty(qty, last) {
+      var n = qty === last - 1 ? Math.floor(qty / pack) : Math.ceil(qty / pack);
+      return Math.max(1, n || 0) * pack;
+    }
+
+    /** Corrects a quantity box. Returns true if it had to change. */
+    function snapInput(input) {
+      if (input.getAttribute("step") !== String(pack)) {
+        input.setAttribute("min", String(pack));
+        input.setAttribute("step", String(pack));
+      }
+      var typed = Number(input.value);
+      var qty = packQty(typed, input.__vdpQty || pack);
+      input.__vdpQty = qty;
+      if (typed === qty) return false;
+      input.value = String(qty);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }
+
+    // Many themes change the box from their +/- buttons without a real change
+    // event, so this also runs on a timer (never while the shopper is typing).
+    function snapAll() {
+      if (pack <= 1) return;
+      Array.prototype.forEach.call(document.querySelectorAll("[name='quantity']"), function (input) {
+        if (input !== document.activeElement && isProductForm(input.form)) snapInput(input);
+      });
     }
 
     function arrowKeys(e, i) {
@@ -486,6 +571,7 @@
     }
 
     function renderPrices() {
+      renderPack();
       var unit = variantPrice();
       var showEach = display.priceDisplay === "each";
       if (cards) {
@@ -604,10 +690,12 @@
         b.el.tabIndex = j === i ? 0 : -1;
       });
       renderTotal();
+      renderPack();
       scheduleThemePriceSwap();
       if (!updateQuantity) return;
       quantityInputs(form).forEach(function (input) {
         input.value = String(rows[i].qty);
+        input.__vdpQty = rows[i].qty;
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.dispatchEvent(new Event("change", { bubbles: true }));
       });
@@ -617,6 +705,8 @@
     // When the shopper types a quantity, highlight the tier it falls into.
     function syncFromQuantity(e) {
       if (!e.target || e.target.name !== "quantity") return;
+      // Correcting the box fires another change event, which does the rest.
+      if (pack > 1 && isProductForm(e.target.form) && snapInput(e.target)) return;
       var qty = Number(e.target.value) || 1;
       var match = 0;
       rows.forEach(function (row, i) {
@@ -637,9 +727,14 @@
         renderStock();
         scheduleThemePriceSwap();
       }
+      snapAll();
     }
     document.addEventListener("change", watchVariant);
     setInterval(watchVariant, 600);
+    // Correct the box straight after a +/- press, so quick presses each move a pack.
+    document.addEventListener("click", function () {
+      setTimeout(snapAll, 0);
+    });
 
     var initial = 0;
     rows.forEach(function (row, i) {
@@ -703,6 +798,25 @@
         stock > 0 ? text.lowStock.replace(/\{count\}/g, String(stock)) + ". " + text.lowerQty : text.outOfStock;
       alertEl.hidden = false;
     }
+    // Last check before adding: a wrong quantity is corrected and the shopper
+    // told, rather than adding a number they didn't choose.
+    function blockIfNotPack(e) {
+      if (pack <= 1) return;
+      var t = e.target;
+      var btn = e.type === "click" && t && t.closest ? t.closest("[type='submit'], [name='add']") : null;
+      var target = e.type === "submit" ? t : btn && (btn.form || btn.closest("form"));
+      if (!target || !/\/cart\/add/.test(target.getAttribute("action") || "") || !isProductForm(target)) return;
+      var changed = quantityInputs(target).filter(snapInput);
+      if (!changed.length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      alertEl.textContent = (root.getAttribute("data-text-pack-only") || "Sold in multiples of {count}. Quantity changed to {quantity}.")
+        .replace("{count}", String(pack))
+        .replace("{quantity}", changed[0].value);
+      alertEl.hidden = false;
+    }
+    window.addEventListener("click", blockIfNotPack, true);
+    window.addEventListener("submit", blockIfNotPack, true);
     window.addEventListener("click", blockIfShort, true);
     window.addEventListener("submit", blockIfShort, true);
     document.addEventListener("change", function (e) {

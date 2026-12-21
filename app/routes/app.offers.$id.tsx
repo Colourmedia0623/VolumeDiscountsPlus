@@ -324,10 +324,15 @@ function OfferEditor() {
   const sorted = sortTiers(config.tiers);
   const autoTitle = (t: Tier) => {
     const bands =
-      config.showSingleTier && sorted[0]?.minQty > 1
-        ? [{ minQty: 1 } as Tier, ...sorted]
+      config.showSingleTier && sorted[0]?.minQty > config.packSize
+        ? [{ minQty: config.packSize } as Tier, ...sorted]
         : sorted;
-    return rangeTitle(bands, bands.indexOf(t), config.unitName);
+    return rangeTitle(
+      bands,
+      bands.indexOf(t),
+      config.unitName,
+      config.packSize,
+    );
   };
   const order = config.tiers
     .map((t, i) => ({ t, i }))
@@ -496,6 +501,49 @@ function OfferEditor() {
               <s-option value="variant">Per variant</s-option>
               <s-option value="combined">Across all selected products</s-option>
             </s-select>
+          )}
+        </s-stack>
+      </s-section>
+
+      <s-section heading="Sell in packs">
+        <s-stack gap="base">
+          <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+            <s-number-field
+              label="Pack size"
+              min={1}
+              step={1}
+              value={String(config.packSize)}
+              details={
+                config.packSize > 1
+                  ? `Shoppers can pick ${config.packSize}, ${config.packSize * 2}, ${config.packSize * 3}… on the product page.`
+                  : "The minimum order and the step, e.g. 6. Leave at 1 to sell singly."
+              }
+              onInput={(e) =>
+                update({
+                  packSize: Math.max(
+                    1,
+                    Math.floor(Number(e.currentTarget.value) || 1),
+                  ),
+                })
+              }
+            />
+            <s-text-field
+              label="Pack name"
+              placeholder="Carton"
+              details="Shown as “per Carton of 6 boxes”. Set “boxes” in Item name below."
+              value={config.packName}
+              onInput={(e) => update({ packName: e.currentTarget.value })}
+            />
+          </s-grid>
+          {config.packSize > 1 && (
+            <s-paragraph>
+              Keep the product priced for one item. An order for one pack shows
+              as quantity {config.packSize} in Shopify, so that’s how many to
+              pick. Tier quantities must be multiples of {config.packSize}, or
+              remove all the tiers to sell in packs with no discount. This
+              controls the product page only: quantities can still be changed in
+              the basket.
+            </s-paragraph>
           )}
         </s-stack>
       </s-section>

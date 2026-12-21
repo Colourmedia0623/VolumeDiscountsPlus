@@ -3,6 +3,8 @@ import {
   cardTexts,
   discountTag,
   discountedUnitPrice,
+  packLines,
+  packOnly,
   rangeTitle,
   sortTiers,
   tierTotal,
@@ -34,13 +36,14 @@ export function previewRows(config: OfferConfig): Row[] {
   const sorted = sortTiers(config.tiers);
   const bands: (Tier | null)[] = [...sorted];
   // Optional full-price card for quantities below the first tier.
-  if (config.showSingleTier && sorted.length && sorted[0].minQty > 1) bands.unshift(null);
-  const asTiers = bands.map((t) => t ?? ({ minQty: 1 } as Tier));
+  const pack = Math.max(1, config.packSize);
+  if (!sorted.length ? pack > 1 : config.showSingleTier && sorted[0].minQty > pack) bands.unshift(null);
+  const asTiers = bands.map((t) => t ?? ({ minQty: pack } as Tier));
   return bands.map((t, i) => ({
     key: t ? `t${config.tiers.indexOf(t)}` : "single",
     qty: asTiers[i].minQty,
     tier: t,
-    title: t?.title || rangeTitle(asTiers, i, config.unitName),
+    title: t?.title || rangeTitle(asTiers, i, config.unitName, pack),
     subtitle: t?.subtitle ?? "",
     badge: t?.badge ?? "",
   }));
@@ -76,10 +79,21 @@ export function TierPreview({
   const cards = s.layout === "cards";
   const grid = s.layout === "grid";
   const gap = s.spacing ?? 12;
+  const hideCards = packOnly(config);
 
   return (
     <div style={{ color: s.textColor, fontSize: 14 }}>
-      {config.heading && (
+      {config.packSize > 1 && (
+        <div style={{ marginBottom: 12 }}>
+          {packLines(config, Number(s.vatRate) || 0, unitPrice, active?.tier ?? null).map((l, i) => (
+            <div key={l.text} style={{ marginBottom: i ? 2 : 6 }}>
+              <span style={{ fontSize: i ? 18 : 26, color: i ? undefined : s.accentColor }}>{money(l.price)}</span>{" "}
+              <span style={{ fontSize: i ? 12 : 14, opacity: 0.7 }}>{l.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {config.heading && !hideCards && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "4px 0 12px", fontWeight: 700, fontSize: 15, color: s.headingColor || undefined }}>
           {config.headingLines && <span style={{ flex: 1, height: 1, background: "currentColor", opacity: 0.2 }} />}
           <span style={{ margin: config.headingLines ? 0 : "0 auto" }}>{config.heading}</span>
@@ -88,7 +102,7 @@ export function TierPreview({
       )}
       <div
         style={{
-          display: "grid",
+          display: hideCards ? "none" : "grid",
           gap,
           paddingTop: grid || cards ? 8 : 0,
           gridTemplateColumns: cards

@@ -208,7 +208,7 @@ function builtinTiers(config: OfferConfig) {
   return sorted
     .map((t, i) => ({
       tier: t,
-      title: t.title || rangeTitle(sorted, i, config.unitName),
+      title: t.title || rangeTitle(sorted, i, config.unitName, config.packSize),
     }))
     .filter(({ tier }) => tier.type !== "none" && tier.value > 0);
 }
@@ -519,6 +519,8 @@ export async function publishWidgetData(admin: Admin, shop: string) {
         productIds: config.products.map((p) => numericId(p.id)),
         collectionIds: config.collections.map((c) => numericId(c.id)),
         countMode: config.countMode,
+        packSize: config.packSize,
+        packName: config.packName,
         heading: config.heading,
         headingLines: config.headingLines,
         showSingleTier: config.showSingleTier,

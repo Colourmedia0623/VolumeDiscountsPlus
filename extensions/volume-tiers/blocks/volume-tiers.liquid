@@ -17,6 +17,11 @@
     data-taxes-included="{{ shop.taxes_included }}"
     data-text-each="{{ 'volume_tiers.each' | t }}"
     data-text-low-stock="{{ 'volume_tiers.low_stock' | t }}"
+    data-text-pack-per="{{ 'volume_tiers.pack_per' | t }}"
+    data-text-pack-unit="{{ 'volume_tiers.pack_unit' | t }}"
+    data-text-ex-vat="{{ 'volume_tiers.ex_vat' | t }}"
+    data-text-inc-vat="{{ 'volume_tiers.inc_vat' | t }}"
+    data-text-pack-only="{{ 'volume_tiers.pack_only' | t }}"
     style="
       --vdp-accent: {{ vdp_settings.accentColor | default: '#1f6f5c' }};
       --vdp-text: {{ vdp_settings.textColor | default: '#1a1a1a' }};
@@ -53,6 +58,7 @@
         ]
       }
     </script>
+    <div class="vdp-pack" data-vdp-pack aria-live="polite" hidden></div>
     <div class="vdp-tiers__heading" data-vdp-heading></div>
     <div class="vdp-tiers__list" role="radiogroup" data-vdp-list></div>
     <div class="vdp-tiers__total" data-vdp-total aria-live="polite" hidden></div>
