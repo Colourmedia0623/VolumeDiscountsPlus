@@ -540,9 +540,9 @@ function OfferEditor() {
               Keep the product priced for one item. An order for one pack shows
               as quantity {config.packSize} in Shopify, so that’s how many to
               pick. Tier quantities must be multiples of {config.packSize}, or
-              remove all the tiers to sell in packs with no discount. This
-              controls the product page only: quantities can still be changed in
-              the basket.
+              remove all the tiers to sell in packs with no discount. To
+              keep whole packs in the basket too, switch on “Pack sizes in the
+              basket” from the Offers page.
             </s-paragraph>
           )}
         </s-stack>
