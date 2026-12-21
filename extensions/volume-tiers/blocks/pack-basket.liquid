@@ -1,24 +1,60 @@
 {%- comment -%}
   App embed for every page. Keeps products sold in packs to whole packs in the
-  basket drawer, basket page and quick-add buttons. See volume-packs.js.
+  basket drawer, basket page and quick-add buttons, and shows the price of a
+  pack on product cards. See volume-packs.js.
 {%- endcomment -%}
 {%- assign vdp_data = app.metafields.volume_discounts.offers.value -%}
 {%- assign vdp_has_packs = false -%}
+{%- assign vdp_collection_ids = '|' -%}
 {%- for offer in vdp_data.offers -%}
   {%- if offer.packSize > 1 -%}
     {%- assign vdp_has_packs = true -%}
-    {%- break -%}
+    {%- for id in offer.collectionIds -%}
+      {%- assign vdp_collection_ids = vdp_collection_ids | append: id | append: '|' -%}
+    {%- endfor -%}
   {%- endif -%}
 {%- endfor -%}
 
 {%- if vdp_has_packs -%}
-  <div data-text-pack-only="{{ 'volume_tiers.pack_only' | t }}" hidden>
+  <div
+    data-vdp-pack-embed
+    data-text-pack-only="{{ 'volume_tiers.pack_only' | t }}"
+    data-text-card-per="{{ 'volume_tiers.card_per' | t }}"
+    data-text-card-from="{{ 'volume_tiers.card_from' | t }}"
+    data-text-ex-vat="{{ 'volume_tiers.ex_vat' | t }}"
+    data-money-format="{{ shop.money_format | escape }}"
+    data-taxes-included="{{ shop.taxes_included }}"
+    hidden
+  >
     <script type="application/json" data-vdp-offers>{{ vdp_data | json }}</script>
     <script type="application/json" data-vdp-cart-products>
       [
         {%- for item in cart.items -%}
           { "id": {{ item.product_id }}, "collections": {{ item.product.collections | map: 'id' | json }} }{% unless forloop.last %},{% endunless %}
         {%- endfor -%}
+      ]
+    </script>
+    {%- comment -%}
+      Products whose cards may need a pack price: those in the offers'
+      collections and on the current collection page. Liquid gives up to 50
+      products per collection. The trailing null keeps the list valid JSON.
+    {%- endcomment -%}
+    <script type="application/json" data-vdp-card-products>
+      [
+        {%- for c in collections -%}
+          {%- assign vdp_key = '|' | append: c.id | append: '|' -%}
+          {%- if vdp_collection_ids contains vdp_key -%}
+            {%- for p in c.products -%}
+              { "id": {{ p.id }}, "handle": {{ p.handle | json }}, "price": {{ p.price }}, "varies": {{ p.price_varies }}, "collections": {{ p.collections | map: 'id' | json }} },
+            {%- endfor -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {%- if collection -%}
+          {%- for p in collection.products -%}
+            { "id": {{ p.id }}, "handle": {{ p.handle | json }}, "price": {{ p.price }}, "varies": {{ p.price_varies }}, "collections": {{ p.collections | map: 'id' | json }} },
+          {%- endfor -%}
+        {%- endif -%}
+        null
       ]
     </script>
   </div>
@@ -32,7 +68,7 @@
   "settings": [
     {
       "type": "paragraph",
-      "content": "Keeps products sold in packs to whole packs in the basket. Pack sizes are set in the Volume Discounts Plus app."
+      "content": "Keeps products sold in packs to whole packs in the basket, and shows the price of a pack on product cards. Pack sizes are set in the Volume Discounts Plus app."
     }
   ]
 }

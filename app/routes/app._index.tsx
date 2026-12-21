@@ -370,7 +370,8 @@ export default function Offers() {
       <s-section slot="aside" heading="Selling in packs">
         <s-paragraph>
           Switch on <s-text type="strong">Pack sizes in the basket</s-text> so
-          quantities stay in whole packs on every page, including the basket.
+          quantities stay in whole packs on every page, including the basket,
+          and product cards show the price of a pack.
         </s-paragraph>
         <s-button href={data.basketEmbedUrl} target="_blank">
           Switch on in theme editor

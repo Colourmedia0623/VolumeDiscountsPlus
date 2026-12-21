@@ -3,6 +3,8 @@
     "each": "each",
     "low_stock": "Only {count} left in stock",
     "pack_per": "per {pack} of {count} {items}",
+    "card_per": "per {pack} of {count}",
+    "card_from": "From",
     "pack_unit": "per unit",
     "ex_vat": "(Excl. VAT)",
     "inc_vat": "(Incl. VAT)",
