@@ -313,7 +313,7 @@
 }
 .vdp-pack__line:first-child .vdp-pack__price {
   font-size: 2em;
-  color: var(--vdp-accent);
+  color: var(--vdp-price, inherit);
 }
 .vdp-pack__text {
   opacity: 0.7;

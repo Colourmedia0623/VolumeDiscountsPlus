@@ -87,7 +87,7 @@ export function TierPreview({
         <div style={{ marginBottom: 12 }}>
           {packLines(config, Number(s.vatRate) || 0, unitPrice, active?.tier ?? null).map((l, i) => (
             <div key={l.text} style={{ marginBottom: i ? 2 : 6 }}>
-              <span style={{ fontSize: i ? 18 : 26, color: i ? undefined : s.accentColor }}>{money(l.price)}</span>{" "}
+              <span style={{ fontSize: i ? 18 : 26, color: i ? undefined : s.priceColor || undefined }}>{money(l.price)}</span>{" "}
               <span style={{ fontSize: i ? 12 : 14, opacity: 0.7 }}>{l.text}</span>
             </div>
           ))}
