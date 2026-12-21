@@ -78,6 +78,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     })),
     // Opens the theme editor on a product page with our block ready to drop in.
     themeEditorUrl: `https://admin.shopify.com/store/${shopHandle}/themes/current/editor?template=product&addAppBlockId=${apiKey}/volume-tiers&target=mainSection`,
+    // Opens the theme editor with the basket app embed switched on, ready to save.
+    basketEmbedUrl: `https://admin.shopify.com/store/${shopHandle}/themes/current/editor?context=apps&activateAppId=${apiKey}/pack-basket`,
   };
 };
 
@@ -363,6 +365,15 @@ export default function Offers() {
         </s-paragraph>
         <s-button href={data.themeEditorUrl} target="_blank">
           Add block in theme editor
+        </s-button>
+      </s-section>
+      <s-section slot="aside" heading="Selling in packs">
+        <s-paragraph>
+          Switch on <s-text type="strong">Pack sizes in the basket</s-text> so
+          quantities stay in whole packs on every page, including the basket.
+        </s-paragraph>
+        <s-button href={data.basketEmbedUrl} target="_blank">
+          Switch on in theme editor
         </s-button>
       </s-section>
       <s-section slot="aside" heading="How it works">

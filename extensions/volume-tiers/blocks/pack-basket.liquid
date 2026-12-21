@@ -1,0 +1,39 @@
+{%- comment -%}
+  App embed for every page. Keeps products sold in packs to whole packs in the
+  basket drawer, basket page and quick-add buttons. See volume-packs.js.
+{%- endcomment -%}
+{%- assign vdp_data = app.metafields.volume_discounts.offers.value -%}
+{%- assign vdp_has_packs = false -%}
+{%- for offer in vdp_data.offers -%}
+  {%- if offer.packSize > 1 -%}
+    {%- assign vdp_has_packs = true -%}
+    {%- break -%}
+  {%- endif -%}
+{%- endfor -%}
+
+{%- if vdp_has_packs -%}
+  <div data-text-pack-only="{{ 'volume_tiers.pack_only' | t }}" hidden>
+    <script type="application/json" data-vdp-offers>{{ vdp_data | json }}</script>
+    <script type="application/json" data-vdp-cart-products>
+      [
+        {%- for item in cart.items -%}
+          { "id": {{ item.product_id }}, "collections": {{ item.product.collections | map: 'id' | json }} }{% unless forloop.last %},{% endunless %}
+        {%- endfor -%}
+      ]
+    </script>
+  </div>
+  <script src="{{ 'volume-packs.js' | asset_url }}" defer></script>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Pack sizes in the basket",
+  "target": "body",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Keeps products sold in packs to whole packs in the basket. Pack sizes are set in the Volume Discounts Plus app."
+    }
+  ]
+}
+{% endschema %}
